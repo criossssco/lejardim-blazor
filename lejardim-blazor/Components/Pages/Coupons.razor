@@ -1,0 +1,238 @@
+@page "/coupons"
+@using lejardim_blazor.Models
+@using lejardim_blazor.Services
+@inject ICouponService CouponService
+@rendermode InteractiveServer
+
+<div class="container mt-5">
+    <div class="row mb-4">
+        <div class="col-md-8">
+            <h2 class="mb-4">Gestão de Cupons</h2>
+        </div>
+        <div class="col-md-4 text-end">
+            <button class="btn btn-primary" @onclick="() => ShowAddForm()">
+                <i class="bi bi-plus-circle"></i> Novo Cupom
+            </button>
+        </div>
+    </div>
+
+    @if (showAddForm)
+    {
+        <div class="card mb-4">
+            <div class="card-header bg-primary text-white">
+                <h5 class="mb-0">Adicionar Novo Cupom</h5>
+            </div>
+            <div class="card-body">
+                <EditForm Model="newCoupon" OnValidSubmit="CreateCouponAsync">
+                    <DataAnnotationsValidator />
+                    
+                    <div class="row">
+                        <div class="col-md-6 mb-3">
+                            <label class="form-label">Código do Cupom</label>
+                            <InputText class="form-control" @bind-Value="newCoupon.Code" placeholder="Ex: DESC20" />
+                            <ValidationMessage For="@(() => newCoupon.Code)" />
+                        </div>
+                        <div class="col-md-6 mb-3">
+                            <label class="form-label">Descrição</label>
+                            <InputText class="form-control" @bind-Value="newCoupon.Description" placeholder="Ex: 20% de desconto" />
+                            <ValidationMessage For="@(() => newCoupon.Description)" />
+                        </div>
+                    </div>
+
+                    <div class="row">
+                        <div class="col-md-4 mb-3">
+                            <label class="form-label">Desconto (%)</label>
+                            <InputNumber class="form-control" @bind-Value="newCoupon.DiscountPercentage" />
+                            <ValidationMessage For="@(() => newCoupon.DiscountPercentage)" />
+                        </div>
+                        <div class="col-md-4 mb-3">
+                            <label class="form-label">Desconto (Valor Fixo)</label>
+                            <InputNumber class="form-control" @bind-Value="newCoupon.DiscountAmount" />
+                            <ValidationMessage For="@(() => newCoupon.DiscountAmount)" />
+                        </div>
+                        <div class="col-md-4 mb-3">
+                            <label class="form-label">Compra Mínima</label>
+                            <InputNumber class="form-control" @bind-Value="newCoupon.MinimumPurchaseAmount" />
+                            <ValidationMessage For="@(() => newCoupon.MinimumPurchaseAmount)" />
+                        </div>
+                    </div>
+
+                    <div class="row">
+                        <div class="col-md-4 mb-3">
+                            <label class="form-label">Máximo de Usos</label>
+                            <InputNumber class="form-control" @bind-Value="newCoupon.MaxUses" />
+                            <ValidationMessage For="@(() => newCoupon.MaxUses)" />
+                        </div>
+                        <div class="col-md-4 mb-3">
+                            <label class="form-label">Data de Expiração</label>
+                            <InputDate class="form-control" @bind-Value="newCoupon.ExpiresAt" />
+                        </div>
+                        <div class="col-md-4 mb-3">
+                            <label class="form-label">Ativo</label>
+                            <div class="form-check mt-2">
+                                <InputCheckbox class="form-check-input" id="isActive" @bind-Value="newCoupon.IsActive" />
+                                <label class="form-check-label" for="isActive">
+                                    Cupom Ativo
+                                </label>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="d-flex gap-2">
+                        <button type="submit" class="btn btn-success">Criar Cupom</button>
+                        <button type="button" class="btn btn-secondary" @onclick="() => showAddForm = false">Cancelar</button>
+                    </div>
+                </EditForm>
+            </div>
+        </div>
+    }
+
+    @if (coupons == null)
+    {
+        <div class="alert alert-info">Carregando cupons...</div>
+    }
+    else if (coupons.Count == 0)
+    {
+        <div class="alert alert-warning">Nenhum cupom encontrado.</div>
+    }
+    else
+    {
+        <div class="table-responsive">
+            <table class="table table-striped table-hover">
+                <thead class="table-dark">
+                    <tr>
+                        <th>Código</th>
+                        <th>Descrição</th>
+                        <th>Desconto</th>
+                        <th>Validade</th>
+                        <th>Usos</th>
+                        <th>Status</th>
+                        <th>Ações</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var coupon in coupons)
+                    {
+                        <tr>
+                            <td>
+                                <span class="badge bg-info">@coupon.Code</span>
+                            </td>
+                            <td>@coupon.Description</td>
+                            <td>
+                                @if (coupon.DiscountPercentage > 0)
+                                {
+                                    <span>@coupon.DiscountPercentage%</span>
+                                }
+                                @if (coupon.DiscountAmount > 0)
+                                {
+                                    <span>€@coupon.DiscountAmount.ToString("F2")</span>
+                                }
+                            </td>
+                            <td>
+                                @if (coupon.ExpiresAt.HasValue)
+                                {
+                                    <span>@coupon.ExpiresAt.Value.ToString("dd/MM/yyyy")</span>
+                                    @if (coupon.ExpiresAt.Value < DateTime.Now)
+                                    {
+                                        <span class="badge bg-danger ms-2">Expirado</span>
+                                    }
+                                }
+                                else
+                                {
+                                    <span class="text-muted">Sem limite</span>
+                                }
+                            </td>
+                            <td>
+                                <span>@coupon.CurrentUses / @(coupon.MaxUses > 0 ? coupon.MaxUses.ToString() : "∞")</span>
+                            </td>
+                            <td>
+                                @if (coupon.IsActive)
+                                {
+                                    <span class="badge bg-success">Ativo</span>
+                                }
+                                else
+                                {
+                                    <span class="badge bg-danger">Inativo</span>
+                                }
+                            </td>
+                            <td>
+                                <button class="btn btn-sm btn-info" @onclick="() => ViewCouponDetails(coupon.Id)">
+                                    <i class="bi bi-eye"></i> Ver
+                                </button>
+                                <button class="btn btn-sm btn-warning" @onclick="() => EditCoupon(coupon)">
+                                    <i class="bi bi-pencil"></i> Editar
+                                </button>
+                                <button class="btn btn-sm btn-danger" @onclick="() => DeleteCoupon(coupon.Id)">
+                                    <i class="bi bi-trash"></i> Apagar
+                                </button>
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    }
+</div>
+
+@code {
+    private List<Coupon>? coupons;
+    private Coupon newCoupon = new();
+    private bool showAddForm = false;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadCouponsAsync();
+    }
+
+    private async Task LoadCouponsAsync()
+    {
+        coupons = await CouponService.GetAllCouponsAsync();
+    }
+
+    private void ShowAddForm()
+    {
+        newCoupon = new Coupon { IsActive = true };
+        showAddForm = true;
+    }
+
+    private async Task CreateCouponAsync()
+    {
+        try
+        {
+            await CouponService.CreateCouponAsync(newCoupon);
+            await LoadCouponsAsync();
+            showAddForm = false;
+            newCoupon = new();
+        }
+        catch (Exception ex)
+        {
+            // Handle error - you might want to add error display
+            Console.WriteLine($"Erro ao criar cupom: {ex.Message}");
+        }
+    }
+
+    private void ViewCouponDetails(int couponId)
+    {
+        // Navigate to details page
+        // Navigation.NavigateTo($"/coupon/{couponId}");
+    }
+
+    private void EditCoupon(Coupon coupon)
+    {
+        // Implement edit functionality
+        newCoupon = coupon;
+        showAddForm = true;
+    }
+
+    private async Task DeleteCoupon(int couponId)
+    {
+        if (await JSRuntime.InvokeAsync<bool>("confirm", "Tem a certeza que deseja apagar este cupom?"))
+        {
+            await CouponService.DeleteCouponAsync(couponId);
+            await LoadCouponsAsync();
+        }
+    }
+
+    [Inject]
+    private IJSRuntime? JSRuntime { get; set; }
+}
